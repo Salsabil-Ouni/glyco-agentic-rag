@@ -1,0 +1,17 @@
+# classic RAG (previous project)
+pymupdf>=1.24
+langchain-text-splitters>=0.3
+sentence-transformers>=3.0
+chromadb>=0.5
+python-dotenv>=1.0
+streamlit>=1.38
+# agentic layer
+langchain>=1.0
+langgraph>=1.0
+langchain-google-genai>=3.0
+langchain-groq>=1.0
+ddgs>=9.0
+sqlglot>=25.0
+# evaluation charts and MCP bonus
+matplotlib>=3.8
+mcp>=1.10

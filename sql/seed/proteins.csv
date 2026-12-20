@@ -1,0 +1,19 @@
+uniprot_ac,gene,protein_name,length_aa,mass_kda
+P00450,CP,Ceruloplasmin,1065,122.2
+P00533,EGFR,Epidermal growth factor receptor,1210,134.3
+P00738,HP,Haptoglobin,406,45.2
+P01009,SERPINA1,Alpha-1-antitrypsin,418,46.7
+P01033,TIMP1,Metalloproteinase inhibitor 1,207,23.2
+P01588,EPO,Erythropoietin,193,21.3
+P01857,IGHG1,Immunoglobulin heavy constant gamma 1,399,43.9
+P01871,IGHM,Immunoglobulin heavy constant mu,474,51.9
+P01876,IGHA1,Immunoglobulin heavy constant alpha 1,398,42.8
+P02749,APOH,Beta-2-glycoprotein 1,345,38.3
+P02751,FN1,Fibronectin,2477,272.3
+P02763,ORM1,Alpha-1-acid glycoprotein 1,201,23.5
+P02765,AHSG,Alpha-2-HS-glycoprotein,367,39.3
+P02787,TF,Serotransferrin,698,77.1
+P02790,HPX,Hemopexin,462,51.7
+P05155,SERPING1,Plasma protease C1 inhibitor,500,55.2
+P07288,KLK3,Prostate-specific antigen,261,28.7
+P07911,UMOD,Uromodulin,640,69.8
