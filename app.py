@@ -60,9 +60,9 @@ def render(turn: dict) -> None:
                     link = f"[{s['detail']}]({s['url']})" if s["url"] else s["detail"]
                     st.markdown(f"- **[{s['label']}]** {link}")
         u = r["usage"]
-        st.caption(f"{u['calls']} appels LLM · {u['input_tokens']} + {u['output_tokens']} tokens · {r['compute_s']:.1f} s"
+        st.caption(f"{u['calls']} appel{'s' if u['calls'] > 1 else ''} LLM · {u['input_tokens']} + {u['output_tokens']} tokens · {r['compute_s']:.1f} s"
                    + (f" (+ {u['wait_s']:.0f} s d'attente du quota gratuit)" if u["wait_s"] > 1 else ""))
-        with st.expander(f"Trace : {len(r['trace'])} étapes"):
+        with st.expander(f"Trace : {len(r['trace'])} étape{'s' if len(r['trace']) > 1 else ''}"):
             for i, e in enumerate(r["trace"], start=1):
                 st.markdown(f"**{i}. {ICONS.get(e['status'], '')} {e['node']}** : {e['action']}"
                             + (f" ({e['seconds']} s)" if "seconds" in e else ""))
