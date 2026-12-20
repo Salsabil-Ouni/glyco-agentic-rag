@@ -1,0 +1,6 @@
+[
+ {"system": "agentic_full", "id": "D7", "field": "unsupported", "value": [],
+  "reason": "Statement present in the evidence (glycopost_unicarbdr_2025, p. 2); the judge received truncated evidence."},
+ {"system": "agentic_full", "id": "D8", "field": "unsupported", "value": [],
+  "reason": "The values are in the web pages returned by the tool. The answer stays wrong (correctness 0): the question asked for the articles."}
+]

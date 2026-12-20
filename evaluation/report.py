@@ -1,5 +1,6 @@
 """Tables and charts of the comparison, from runs.jsonl and scores.jsonl.   Run:  python evaluation/report.py"""
 import json
+import re
 import sys
 from pathlib import Path
 from statistics import mean, median
@@ -15,6 +16,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 from evaluation.questions import QUESTIONS  # noqa: E402
 
 OUT = HERE / "figures"
+REFUSAL = re.compile(r"cannot find this information|ne trouve pas cette information", re.I)
 NAMES = {"classic": "RAG classique", "agentic_docs": "Agentic (documents)", "agentic_full": "Agent unique", "multi_agent": "Multi-agent"}
 COLORS = {"classic": "#8A94A6", "agentic_docs": "#4C9BE8", "agentic_full": "#2457A6", "multi_agent": "#E08A2E"}
 GROUPS = {"documents": "Documents", "sql": "SQL", "web": "Web", "combined": "Combinées"}
@@ -25,7 +27,14 @@ def read(name: str) -> list[dict]:
 
 
 def load_rows() -> list[dict]:
+    """Runs joined with the judge's scores. Two corrections of the "unsupported" lists, the same for all systems:
+    a refusal sentence is not a factual claim, and the verdicts checked by hand are listed in audit.json."""
     scores = {(s["system"], s["id"]): s for s in read("scores.jsonl")}
+    for s in scores.values():
+        s["unsupported"] = [u for u in s["unsupported"] if not REFUSAL.search(u)]
+    for a in json.loads((HERE / "audit.json").read_text(encoding="utf-8")):
+        if (a["system"], a["id"]) in scores:
+            scores[a["system"], a["id"]][a["field"]] = a["value"]
     items = {q["id"]: q for q in QUESTIONS}
     return [{**r, **scores[r["system"], r["id"]], "group": items[r["id"]]["group"], "complex": items[r["id"]]["complex"]}
             for r in read("runs.jsonl") if (r["system"], r["id"]) in scores]
@@ -69,15 +78,19 @@ def bars(ax, values: dict, fmt: str) -> None:
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     rows = load_rows()
-    docs = [r for r in rows if r["group"] == "documents"]
     all_systems = ["classic", "agentic_full", "multi_agent"]
-    md = ["# Résultats de la comparaison", "", "## 1. Sources identiques : documents uniquement", "",
+    ids = set.intersection(*({r["id"] for r in rows if r["system"] == s} for s in all_systems))   # answered by every system
+    rows = [r for r in rows if r["id"] in ids]
+    docs = [r for r in rows if r["group"] == "documents"]
+    md = ["# Résultats de la comparaison", "", f"{len(ids)} questions sur {len(QUESTIONS)} (celles traitées et notées pour tous les systèmes).", "", "## 1. Sources identiques : documents uniquement", "",
           *table(docs, ["classic", "agentic_docs"]), "", "## 2. Toutes les questions, toutes les sources", "", *table(rows, all_systems), "",
           "## 3. Exactitude par type de question", "", "| Type | " + " | ".join(NAMES[s] for s in all_systems) + " |", "|---" * 4 + "|"]
     by_group = {}
     subsets = {**{n: [r for r in rows if r["group"] == g] for g, n in GROUPS.items()},
                "Questions simples": [r for r in rows if not r["complex"]], "Questions complexes": [r for r in rows if r["complex"]]}
     for name, sub in subsets.items():
+        if not sub:
+            continue
         by_group[name] = {s: summary([r for r in sub if r["system"] == s])["correct"] for s in all_systems}
         md.append(f"| {name} | " + " | ".join(f"{by_group[name][s]:.0f} %" for s in all_systems) + " |")
     md += ["", "## 4. Détail par question (exactitude /2)", "", "| Question | " + " | ".join(NAMES.values()) + " |", "|---" * 5 + "|"]
