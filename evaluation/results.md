@@ -1,6 +1,6 @@
 # Résultats de la comparaison
 
-13 questions sur 17 (celles traitées et notées pour tous les systèmes).
+17 questions sur 17 (celles traitées et notées pour tous les systèmes).
 
 ## 1. Sources identiques : documents uniquement
 
@@ -13,9 +13,9 @@
 
 | Système | Exactitude | Réponses complètes | Pertinence | Réponses avec affirmation non étayée | Temps moyen (médian) | Tokens entrée + sortie | Appels LLM |
 |---|---|---|---|---|---|---|---|
-| RAG classique | 65 % | 8/13 | 69 % | 0/13 | 1.5 s (1.3 s) | 25208 + 960 | 12 |
-| Agent unique | 88 % | 11/13 | 96 % | 0/13 | 5.7 s (4.8 s) | 99220 + 3223 | 60 |
-| Multi-agent | 100 % | 13/13 | 100 % | 0/13 | 9.9 s (7.5 s) | 86191 + 5268 | 94 |
+| RAG classique | 59 % | 8/17 | 65 % | 0/17 | 1.7 s (1.4 s) | 30650 + 1153 | 15 |
+| Agent unique | 88 % | 14/17 | 97 % | 0/17 | 8.8 s (5.7 s) | 152656 + 4536 | 82 |
+| Multi-agent | 100 % | 17/17 | 100 % | 0/17 | 14.4 s (8.7 s) | 136478 + 8139 | 144 |
 
 ## 3. Exactitude par type de question
 
@@ -24,8 +24,9 @@
 | Documents | 94 % | 81 % | 100 % |
 | SQL | 0 % | 100 % | 100 % |
 | Web | 50 % | 100 % | 100 % |
+| Combinées | 38 % | 88 % | 100 % |
 | Questions simples | 75 % | 88 % | 100 % |
-| Questions complexes | 50 % | 90 % | 100 % |
+| Questions complexes | 44 % | 89 % | 100 % |
 
 ## 4. Détail par question (exactitude /2)
 
@@ -44,9 +45,9 @@
 | S3 In our database, what is the average mass of complex glycans compared with hybri | 0 | - | 2 | 2 |
 | W1 In which year was the article describing GlyTouCan v4 published, and in which jo | 0 | - | 2 | 2 |
 | W2 Which institute supports the MIRAGE project, and what guideline documents does i | 2 | - | 2 | 2 |
-| C1 According to the articles, what is the role of GlyTouCan? And how many glycans o | - | - | - | - |
-| C2 What are the four main sections of the updated MIRAGE MS guidelines, and what is | - | - | - | - |
-| C3 In which formats does CarbArrayART export its reports, which protein of the data | - | - | - | - |
-| C4 What is the m/z of the permethylated [M+Na]+ ion of the heaviest high mannose gl | - | - | - | - |
+| C1 According to the articles, what is the role of GlyTouCan? And how many glycans o | 1 | - | 2 | 2 |
+| C2 What are the four main sections of the updated MIRAGE MS guidelines, and what is | 1 | - | 2 | 2 |
+| C3 In which formats does CarbArrayART export its reports, which protein of the data | 1 | - | 1 | 2 |
+| C4 What is the m/z of the permethylated [M+Na]+ ion of the heaviest high mannose gl | 0 | - | 2 | 2 |
 
 ⚠ : le juge a relevé au moins une affirmation non étayée.

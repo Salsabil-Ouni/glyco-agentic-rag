@@ -2,5 +2,11 @@
  {"system": "agentic_full", "id": "D7", "field": "unsupported", "value": [],
   "reason": "Statement present in the evidence (glycopost_unicarbdr_2025, p. 2); the judge received truncated evidence."},
  {"system": "agentic_full", "id": "D8", "field": "unsupported", "value": [],
-  "reason": "The values are in the web pages returned by the tool. The answer stays wrong (correctness 0): the question asked for the articles."}
+  "reason": "The values are in the web pages returned by the tool. The answer stays wrong (correctness 0): the question asked for the articles."},
+ {"system": "classic", "id": "C2", "field": "correctness", "value": 1,
+  "reason": "Only one of the two parts is answered (no GlyTouCan version): partial by the grading rules, as for C1. The judge gave 2."},
+ {"system": "classic", "id": "C3", "field": "correctness", "value": 1,
+  "reason": "One of the three facts is right (export formats): partial by the grading rules. The judge gave 0."},
+ {"system": "agentic_full", "id": "C3", "field": "unsupported", "value": [],
+  "reason": "The sentence only says that the version was not found, which is true: it is not in the pages returned by the tool."}
 ]
