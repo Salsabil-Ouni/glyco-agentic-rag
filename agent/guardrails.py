@@ -66,5 +66,17 @@ def cited_labels(answer: str) -> list[str]:
     return found
 
 
+_NOT_FOUND = re.compile(
+    r"\bnot (?:\w+ )?(found|mentioned|given|provided|available|specified|stated|included|present|listed)\b"
+    r"|\b(do|does|did) not (?:\w+ )?(contain|mention|give|provide|specify|state|include|list|indicate)|\bno (information|mention|data)\b"
+    r"|\b(cannot|could not|unable to) find\b|\bne (trouve|contien|donne|mentionne|pr[ée]cise|fourni|figure|indique)\w*\b.{0,30}\b(pas|aucune?)\b"
+    r"|\baucune (information|mention|donn[ée]e)|\bn['’](est|a|ont|ai|y a) (pas|aucune?)\b.{0,40}\b(trouv|mentionn|indiqu|pr[ée]cis|donn|information)", re.I)
+
+
+def says_not_found(answer: str) -> bool:
+    """An answer that only says the information is missing has no source to cite."""
+    return bool(_NOT_FOUND.search(answer))
+
+
 def redact_secrets(text: str) -> str:
     return re.sub(r"\b(AIza|AQ\.|gsk_)[\w\-]{10,}", "[redacted]", text)

@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from agent import prompts
 from agent.config import HISTORY_TURNS, MAX_REFLECTIONS, MAX_STEPS, SPECIALIST_MAX_STEPS
-from agent.guardrails import check_input, cited_labels, redact_secrets
+from agent.guardrails import check_input, cited_labels, redact_secrets, says_not_found
 from agent.llm import DailyQuotaError, LLMError, get_llm, invoke, structured, text_of, track_usage
 from agent.tools import Observation, get_tools, run_tool
 
@@ -218,6 +218,7 @@ def _delegation_tools(enabled: tuple[str, ...]) -> list:
 class Review(BaseModel):
     """Verdict on the draft answer."""
     grounded: bool
+    right_source: bool = Field(description="false if a part asked from a named source is answered from another one")
     complete: bool
     feedback: str = Field(description="what to correct or search, empty if nothing")
 
@@ -231,14 +232,14 @@ def reflect_node(state: State) -> dict:
         problems.append("The answer is empty.")
     if unknown:
         problems.append(f"These citations do not exist: {', '.join(unknown)}. Use only the labels shown in the results.")
-    if answer and state["registry"] and not cited and not state.get("history"):
+    if answer and state["registry"] and not cited and not state.get("history") and not says_not_found(answer):
         problems.append("No source is cited. Add the label after each statement, or say the information was not found.")
     if not problems:
         evidence = "\n\n---\n\n".join(state["evidence"])[:24_000] or "(no tool result)"
         try:
             review = structured(Review, [SystemMessage(prompts.REVIEWER), HumanMessage(
                 f"QUESTION:\n{state['standalone']}\n\nEVIDENCE:\n{evidence}\n\nDRAFT:\n{answer}")])
-            if not (review.grounded and review.complete):
+            if not (review.grounded and review.right_source and review.complete):
                 problems.append(review.feedback or "The draft is not fully supported by the evidence.")
         except DailyQuotaError:
             raise

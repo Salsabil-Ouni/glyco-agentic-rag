@@ -1,5 +1,6 @@
 """Score the answers with an independent judge: another model, from another provider, that does not know which
-system wrote the answer. Resumable (scores.jsonl).   Run:  python evaluation/judge.py
+system wrote the answer. Resumable (scores.jsonl).   Run:  python evaluation/judge.py [before]
+"before" scores the answers given before the two corrections of the agent (folder evaluation/before).
 """
 import json
 import os
@@ -20,7 +21,8 @@ import agent.config  # noqa: E402,F401  (loads .env)
 from evaluation.questions import load  # noqa: E402
 
 JUDGE = "openai/gpt-oss-120b"
-SCORES = HERE / "scores.jsonl"
+FOLDER = HERE / "before" if "before" in sys.argv[1:] else HERE
+SCORES = FOLDER / "scores.jsonl"
 MAX_EVIDENCE = 16_000     # characters: Groq's free tier accepts 8,000 tokens per minute
 
 PROMPT = """You grade the answer of a question-answering system. Be strict and consistent.
@@ -54,7 +56,7 @@ def evidence_text(parts: list[str]) -> str:
 
 def main() -> None:
     items = {i["id"]: i for i in load()}
-    runs = [json.loads(line) for line in (HERE / "runs.jsonl").read_text(encoding="utf-8").splitlines()]
+    runs = [json.loads(line) for line in (FOLDER / "runs.jsonl").read_text(encoding="utf-8").splitlines()]
     done = set()
     if SCORES.exists():
         done = {(s["system"], s["id"]) for s in map(json.loads, SCORES.read_text(encoding="utf-8").splitlines())}

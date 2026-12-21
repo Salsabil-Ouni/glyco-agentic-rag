@@ -31,6 +31,16 @@ def _next_label(kind: str, registry: dict) -> str:
 
 
 # ------------------------------------------------------------------ 1. documents
+_NAME = re.compile(r"(?<![\w-])(?=[\w-]{4,})[\w-]*[A-Z][\w-]*[A-Z][\w-]*(?![\w-])")   # CarbArrayART, jPOST, MIRAGE, UniCarb-DR
+
+
+def with_exact_name(query: str, chunks: list[dict]) -> list[dict]:
+    """Chunks containing, word for word, a proper name of the query. The distance is unreliable for very short
+    queries: "CarbArrayART" alone is at 0.63 from the article about it."""
+    names = [re.compile(rf"(?<![\w-]){re.escape(n)}(?![\w-])", re.I) for n in _NAME.findall(query)]
+    return [c for c in chunks if any(n.search(c["text"]) for n in names)]
+
+
 def run_documents(query: str, registry: dict) -> Observation:
     """Retriever of the previous project: hybrid search, re-ranking, neighbouring chunks, threshold."""
     from src.config import DISTANCE_THRESHOLD
@@ -40,6 +50,8 @@ def run_documents(query: str, registry: dict) -> Observation:
     chunks = retrieve(query)
     best = min((c["distance"] for c in chunks), default=1.0)
     if best > DISTANCE_THRESHOLD:
+        chunks = with_exact_name(query, chunks)
+    if not chunks:
         return Observation("empty", f"No relevant passage (best distance {best:.2f} > {DISTANCE_THRESHOLD}). "
                                     "Rephrase the query with other terms, or use another source.")
     context = expand_with_neighbors(chunks)

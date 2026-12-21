@@ -7,9 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.stdout.reconfigure(encoding="utf-8")
 
 from agent.config import DB_PATH, SQL_MAX_ROWS  # noqa: E402
-from agent.guardrails import check_input, check_sql, cited_labels  # noqa: E402
+from agent.guardrails import check_input, check_sql, cited_labels, says_not_found  # noqa: E402
 from agent.mass import glycan_mass, mz, parse_composition  # noqa: E402
-from agent.tools import run_mass, run_sql, run_tool  # noqa: E402
+from agent.tools import run_mass, run_sql, run_tool, with_exact_name  # noqa: E402
 
 
 def blocked(sql: str) -> bool:
@@ -38,6 +38,10 @@ def masses_match_glygen() -> bool:
     return all(abs(m - glycan_mass({"hex": h, "hexnac": n, "dhex": f, "neuac": s})) < 0.02 for m, h, n, f, s in rows)
 
 
+def names_kept(query: str, text: str) -> bool:
+    return bool(with_exact_name(query, [{"text": text}]))
+
+
 man9 = glycan_mass(parse_composition("Hex9HexNAc2"), permethylated=True)
 CHECKS = {
     "SQL guard: DROP": blocked("DROP TABLE glycans"),
@@ -58,6 +62,14 @@ CHECKS = {
     "input guard: normal question passes": check_input("What changed in the update of the MIRAGE guidelines?") is None,
     "citations: groups are read": cited_labels("a [SQL 1] b [Web 1, Web 2] c [glycopost_2021, p. 2]")
                                   == ["SQL 1", "Web 1", "Web 2", "glycopost_2021, p. 2"],
+    "not found: recognised (EN, FR)": all(map(says_not_found, [
+        "According to the articles, the impact factor is not mentioned.", "The articles do not give this value.", "I could not find it.",
+        "Les articles ne donnent pas cette valeur.", "Cette information n'est pas précisée dans les articles.", "Je ne trouve pas cette information."])),
+    "not found: a normal answer still needs a citation": not any(map(says_not_found, [
+        "GlycoPOST stores raw MS data.", "Fibronectin has 23 sites.", "GlycoPOST n'est pas une base de protéines.", "The data are not public."])),
+    "documents: exact proper name accepted": names_kept("CarbArrayART export", "The CarbArrayART software") and names_kept("jPOST", "of jPOST."),
+    "documents: common word, short code or absent name refused": not (names_kept("export", "to export data") or names_kept("MS", "MS data")
+                                                                      or names_kept("HTML pages", "web pages") or names_kept("MIRAGE", "MIRAGES-X")),
     "mass: all GlyGen masses reproduced": masses_match_glygen(),
     "mass: permethylated Man9 [M+Na]+ = 2396.18": abs(mz(man9, "Na") - 2396.18) < 0.01,
     "mass: unreadable composition gives an error": run_mass({}, "Hex5Foo2").status == "error",

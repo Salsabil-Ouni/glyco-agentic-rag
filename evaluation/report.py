@@ -16,28 +16,29 @@ sys.stdout.reconfigure(encoding="utf-8")
 from evaluation.questions import QUESTIONS  # noqa: E402
 
 OUT = HERE / "figures"
+NEW = {"D9", "D10", "D11", "D12", "S4", "S5", "W3", "C5"}      # written before the corrections of the agent
 REFUSAL = re.compile(r"cannot find this information|ne trouve pas cette information", re.I)
 NAMES = {"classic": "RAG classique", "agentic_docs": "Agentic (documents)", "agentic_full": "Agent unique", "multi_agent": "Multi-agent"}
 COLORS = {"classic": "#8A94A6", "agentic_docs": "#4C9BE8", "agentic_full": "#2457A6", "multi_agent": "#E08A2E"}
 GROUPS = {"documents": "Documents", "sql": "SQL", "web": "Web", "combined": "Combinées"}
 
 
-def read(name: str) -> list[dict]:
-    return [json.loads(line) for line in (HERE / name).read_text(encoding="utf-8").splitlines()]
+def read(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def load_rows() -> list[dict]:
+def load_rows(folder: Path = HERE) -> list[dict]:
     """Runs joined with the judge's scores. Two corrections of the "unsupported" lists, the same for all systems:
     a refusal sentence is not a factual claim, and the verdicts checked by hand are listed in audit.json."""
-    scores = {(s["system"], s["id"]): s for s in read("scores.jsonl")}
+    scores = {(s["system"], s["id"]): s for s in read(folder / "scores.jsonl")}
     for s in scores.values():
         s["unsupported"] = [u for u in s["unsupported"] if not REFUSAL.search(u)]
-    for a in json.loads((HERE / "audit.json").read_text(encoding="utf-8")):
+    for a in json.loads((folder / "audit.json").read_text(encoding="utf-8")):
         if (a["system"], a["id"]) in scores:
             scores[a["system"], a["id"]][a["field"]] = a["value"]
     items = {q["id"]: q for q in QUESTIONS}
     return [{**r, **scores[r["system"], r["id"]], "group": items[r["id"]]["group"], "complex": items[r["id"]]["complex"]}
-            for r in read("runs.jsonl") if (r["system"], r["id"]) in scores]
+            for r in read(folder / "runs.jsonl") if (r["system"], r["id"]) in scores]
 
 
 def summary(rows: list[dict]) -> dict:
@@ -75,6 +76,24 @@ def bars(ax, values: dict, fmt: str) -> None:
     ax.margins(y=0.15)
 
 
+def before_after(rows: list[dict]) -> list[str]:
+    """Agentic systems before and after the two corrections, on the 17 first questions (which revealed the problems)
+    and on the 8 new ones (written before the corrections)."""
+    if not (HERE / "before" / "scores.jsonl").exists():
+        return []
+    old = load_rows(HERE / "before")
+    lines = ["## 5. Avant et après les corrections de l'agent", "", "| Système | Questions | Exactitude avant | Exactitude après | "
+             "Appels LLM avant | Appels LLM après |", "|---" * 6 + "|"]
+    for s in ("agentic_docs", "agentic_full", "multi_agent"):
+        for name, new in (("17 premières", False), ("8 nouvelles", True)):
+            b, a = ([r for r in part if r["system"] == s and (r["id"] in NEW) == new] for part in (old, rows))
+            ids = {r["id"] for r in b} & {r["id"] for r in a}
+            if ids:
+                mb, ma = (summary([r for r in part if r["id"] in ids]) for part in (b, a))
+                lines.append(f"| {NAMES[s]} | {name} ({len(ids)}) | {mb['correct']:.0f} % | {ma['correct']:.0f} % | {mb['calls']} | {ma['calls']} |")
+    return [*lines, ""]
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     rows = load_rows()
@@ -99,6 +118,7 @@ def main() -> None:
         vals = [f"{cell[s, q['id']]['correctness']}" + (" ⚠" if cell[s, q["id"]]["unsupported"] else "") if (s, q["id"]) in cell else "-" for s in NAMES]
         md.append(f"| {q['id']} {q['q'][:80]} | " + " | ".join(vals) + " |")
     md += ["", "⚠ : le juge a relevé au moins une affirmation non étayée.", ""]
+    md += before_after(rows)
     (HERE / "results.md").write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
 
