@@ -26,6 +26,10 @@ WEB_MAX_RESULTS = 5
 WEB_TIMEOUT_S = 15
 WEB_PAGES_READ = 3                                          # best results whose page is opened
 WEB_EXCERPT_CHARS = 1200                                    # text kept per page
+WEB_RETRY_PAUSE_S = 2                                       # one new try when a search returns nothing
+
+# ---------------------------------------------------------------- documents
+QUESTION_PASSAGES = 4        # best passages for the user's own question (same Top-k as the agent's query), added to them
 
 # ---------------------------------------------------------------- limits
 MAX_STEPS = 6                # agent turns with tools, per question

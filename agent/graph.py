@@ -16,7 +16,7 @@ import time
 import uuid
 from datetime import date
 from functools import lru_cache
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
@@ -114,7 +114,7 @@ def make_agent_node(name: str, system: str, tools: list, max_steps: int):
 
 
 def make_tools_node(execute, name: str = "tools"):
-    """execute(tool_name, args, registry) -> (Observation, raw evidence texts, nested trace)"""
+    """execute(tool_name, args, registry, question) -> (Observation, raw evidence texts, nested trace)"""
     def node(state: State) -> dict:
         registry, evidence, trace = dict(state["registry"]), list(state["evidence"]), list(state["trace"])
         messages = list(state["messages"])
@@ -127,7 +127,7 @@ def make_tools_node(execute, name: str = "tools"):
             if (call["name"], detail) in done:
                 obs = Observation("empty", "This exact call was already made: use its result above, reformulate, or use another tool.")
             else:
-                obs, texts, nested = execute(call["name"], call["args"], registry)
+                obs, texts, nested = execute(call["name"], call["args"], registry, state.get("standalone", ""))
                 evidence += texts
             if obs.status != "error":
                 done.add((call["name"], detail))
@@ -142,8 +142,8 @@ def make_tools_node(execute, name: str = "tools"):
     return node
 
 
-def _execute_tool(name: str, args: dict, registry: dict):
-    obs = run_tool(name, args, registry)
+def _execute_tool(name: str, args: dict, registry: dict, question: str = ""):
+    obs = run_tool(name, args, registry, question)
     # the reviewer needs the query as well as the result (a number alone cannot be checked)
     query = "; ".join(f"{k}={v}" for k, v in args.items())
     return obs, [f"{name}({query}):\n{obs.text}"] if obs.status == "ok" else [], []
@@ -156,7 +156,7 @@ def _wants_tools(state: State) -> bool:
 
 # ================================================================== specialised agents (architecture 2)
 SPECIALISTS = {
-    "documents": ("document agent", "Search the scientific articles of the corpus. Use precise queries in English; "
+    "documents": ("document agent", "Search the scientific articles of the corpus with complete questions in English, not keywords; "
                                     "for a broad task, search each aspect separately."),
     "sql": ("SQL agent", "Write SQLite SELECT queries (joins, filters, aggregations) for the schema given with the tool. "
                          "Report the figures exactly."),
@@ -191,14 +191,16 @@ def build_specialist(kind: str):
     return g.compile()
 
 
-def _delegate(name: str, args: dict, registry: dict):
-    """Run the specialised agent behind ask_<kind>_agent(task)."""
+def _delegate(name: str, args: dict, registry: dict, question: str = ""):
+    """Run the specialised agent behind ask_<kind>_agent(task). It also receives the user's question
+    (for the document search, see run_documents)."""
     kind = name.removeprefix("ask_").removesuffix("_agent")
     if kind not in SPECIALISTS:
         return Observation("error", f"Unknown agent '{name}'."), [], []
     try:
         out = build_specialist(kind).invoke({"messages": [HumanMessage(f"Task: {args['task']}")], "steps": 0,
-                                             "registry": dict(registry), "evidence": [], "trace": []})
+                                             "registry": dict(registry), "evidence": [], "trace": [],
+                                             "standalone": question})
     except DailyQuotaError:
         raise
     except Exception as exc:  # one failing agent must not stop the others
@@ -215,10 +217,34 @@ def _delegation_tools(enabled: tuple[str, ...]) -> list:
 
 
 # ================================================================== reflection
+class Part(BaseModel):
+    """One part of the question."""
+    part: str = Field(description="a few words")
+    requested: Literal["articles", "database", "web", "none"]
+    used: Literal["articles", "database", "web", "none"]
+
+
+SOURCE_NAMES = {   # words by which a question names a source (English, French)
+    "articles": re.compile(r"\b(articles?|papers?|documents?|corpus|publications?)\b", re.I),
+    "database": re.compile(r"\b(database|base de donn[ée]es)\b", re.I),
+    "web": re.compile(r"\b(web|internet|online|en ligne)\b", re.I),
+}
+
+
+def wrong_sources(parts: list[Part], question: str = "") -> list[str]:
+    """Parts answered from another source than the one they name. The LLM reads, the code compares.
+    A source that the question itself also names is never wrong: the LLM sometimes gives the source named at the
+    start ("According to the articles, ... ? And how many ... in our database?") to every part."""
+    named = {s for s, words in SOURCE_NAMES.items() if words.search(question)}
+    return [f"The part '{p.part}' must be answered from the {p.requested} only, not from the {p.used}. If this source does "
+            "not give the information, say so." for p in parts
+            if "none" not in (p.requested, p.used) and p.requested != p.used and p.used not in named]
+
+
 class Review(BaseModel):
     """Verdict on the draft answer."""
     grounded: bool
-    right_source: bool = Field(description="false if a part asked from a named source is answered from another one")
+    parts: list[Part]
     complete: bool
     feedback: str = Field(description="what to correct or search, empty if nothing")
 
@@ -239,7 +265,8 @@ def reflect_node(state: State) -> dict:
         try:
             review = structured(Review, [SystemMessage(prompts.REVIEWER), HumanMessage(
                 f"QUESTION:\n{state['standalone']}\n\nEVIDENCE:\n{evidence}\n\nDRAFT:\n{answer}")])
-            if not (review.grounded and review.right_source and review.complete):
+            problems += wrong_sources(review.parts, state["standalone"])
+            if not (review.grounded and review.complete):
                 problems.append(review.feedback or "The draft is not fully supported by the evidence.")
         except DailyQuotaError:
             raise

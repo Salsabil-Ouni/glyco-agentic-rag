@@ -27,7 +27,7 @@ TESTS = [
          kinds={WEB}, words=[["2026"]]),
     dict(id="F4", name="Deux sources : documents + SQL",
          q="According to the articles, what is the role of GlyTouCan? And how many glycans of our database are O-linked?",
-         kinds={DOC, SQL}, words=[["accession"], ["{o_linked}", "six"]]),
+         kinds={DOC, SQL}, words=[["accession", "repository", "GlyTouCan ID"], ["{o_linked}", "six"]]),
     dict(id="F5", name="Deux sources : documents + Web",
          q="What are the four main sections of the updated MIRAGE MS guidelines, and what is the latest major version of GlyTouCan according to the web?",
          kinds={DOC, WEB}, words=[["Experimental Design"], ["v4", "4.0", "version 4"]]),
@@ -75,17 +75,17 @@ def with_fault(fault: str | None, run):
     """Simulate a failing source, to test error handling."""
     saved = dict(tools.RUNNERS)
     if fault == "web_down":
-        def broken(args, reg):
+        def broken(args, reg, question):
             raise ConnectionError("simulated network failure")
         tools.RUNNERS["search_web"] = broken
     elif fault == "sql_once":
         state = {"failed": False}
 
-        def fails_once(args, reg):
+        def fails_once(args, reg, question):
             if not state["failed"]:
                 state["failed"] = True
                 return Observation("error", "SQL error: no such column: g.kind. Correct the query and try again.")
-            return saved["query_database"](args, reg)
+            return saved["query_database"](args, reg, question)
         tools.RUNNERS["query_database"] = fails_once
     try:
         return run()

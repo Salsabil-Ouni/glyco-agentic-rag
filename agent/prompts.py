@@ -72,10 +72,13 @@ REVIEWER = """You review the draft answer of a research assistant before it is s
 Compare the DRAFT with the EVIDENCE (everything the tools returned) and the QUESTION.
 - grounded: false if a statement of the draft is absent from the evidence or contradicts it, or if it cites a source
   that does not contain it. Simple deductions from the evidence (a count, a difference, a comparison) are fine.
-- right_source: false only if the question names a source for a part ("according to the articles": labels such as
-  [glycopost_2021, p. 2]; "in our database": [SQL 1]; "on the web": [Web 1]) and the draft answers this part from
-  another kind of source. If the question names no source, always true.
+- parts: for EACH part of the question, separately, the source that this part itself names ("according to the articles",
+  "in our database", "on the web"; "none" if this part names no source, even if another part does) and the source cited
+  in the draft for this part (labels: [glycopost_2021, p. 2] = articles, [SQL 1] = database, [Web 1] = web;
+  "none" if it is declared not found or has no label).
 - complete: false if a part of the question is neither answered nor explicitly declared not found.
+- The choice of source is judged only through "parts" (the system compares them): never set grounded or complete to
+  false, and never write feedback, because of which source a part uses.
 - feedback: if something is false, one or two sentences saying exactly what to correct or what to search for. Else "".
 Accept an answer saying that the information was not found when the evidence does not contain it. If the question names
 a source, only the evidence from this source counts: "not given in the articles" is then right even if the web gives it.

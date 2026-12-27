@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 
 from langchain_core.tools import tool
 
-from agent.config import (DB_PATH, SQL_MAX_ROWS, SQL_TIMEOUT_S, WEB_BACKENDS, WEB_EXCERPT_CHARS, WEB_MAX_RESULTS,
-                          WEB_PAGES_READ, WEB_TIMEOUT_S)
+from agent.config import (DB_PATH, QUESTION_PASSAGES, SQL_MAX_ROWS, SQL_TIMEOUT_S, WEB_BACKENDS, WEB_EXCERPT_CHARS,
+                          WEB_MAX_RESULTS, WEB_PAGES_READ, WEB_RETRY_PAUSE_S, WEB_TIMEOUT_S)
 from agent.guardrails import check_sql
 from agent.mass import glycan_mass, mz, parse_composition
 
@@ -41,19 +41,24 @@ def with_exact_name(query: str, chunks: list[dict]) -> list[dict]:
     return [c for c in chunks if any(n.search(c["text"]) for n in names)]
 
 
-def run_documents(query: str, registry: dict) -> Observation:
-    """Retriever of the previous project: hybrid search, re-ranking, neighbouring chunks, threshold."""
+def run_documents(query: str, registry: dict, question: str = "") -> Observation:
+    """Retriever of the previous project: hybrid search, re-ranking, neighbouring chunks, threshold.
+    The best QUESTION_PASSAGES passages for the user's question are added: when the agent shortens it into
+    keywords, the passage that answers it can drop out of the Top-k."""
     from src.config import DISTANCE_THRESHOLD
     from src.prompt import doc_name
     from src.retrieval import expand_with_neighbors, retrieve
 
     chunks = retrieve(query)
+    if question and question.strip().lower() != query.strip().lower():
+        seen = {(c["source"], c["chunk_index"]) for c in chunks}
+        chunks += [c for c in retrieve(question, k=QUESTION_PASSAGES) if (c["source"], c["chunk_index"]) not in seen]
     best = min((c["distance"] for c in chunks), default=1.0)
     if best > DISTANCE_THRESHOLD:
         chunks = with_exact_name(query, chunks)
     if not chunks:
         return Observation("empty", f"No relevant passage (best distance {best:.2f} > {DISTANCE_THRESHOLD}). "
-                                    "Rephrase the query with other terms, or use another source.")
+                                    "Rephrase it as a complete question with other terms, or use another source.")
     context = expand_with_neighbors(chunks)
     sources, parts = {}, []
     for c in context:
@@ -120,17 +125,26 @@ def _page_excerpt(url: str, query: str) -> str:
     return " [...] ".join(windows[i].strip() for i in best) if len(page) > 200 else ""
 
 
-def run_web(query: str, registry: dict) -> Observation:
+def _web_hits(query: str) -> list[dict]:
     from ddgs import DDGS
-    query = re.sub(r"\bsite:\S+|\bOR\b|[\"“”]", " ", query).strip()       # operators give poor results here
     try:
         hits = DDGS(timeout=WEB_TIMEOUT_S).text(query, max_results=WEB_MAX_RESULTS, backend=WEB_BACKENDS)
     except Exception as exc:
-        if "No results" in str(exc):
-            hits = []
-        else:
-            return Observation("error", f"Web search failed: {str(exc)[:150]}. Try once more or use another source.")
-    hits = [h for h in hits if h.get("href", "").startswith("http")]
+        if "No results" not in str(exc):
+            raise
+        hits = []
+    return [h for h in hits if h.get("href", "").startswith("http")]
+
+
+def run_web(query: str, registry: dict) -> Observation:
+    query = re.sub(r"\bsite:\S+|\bOR\b|[\"“”]", " ", query).strip()       # operators give poor results here
+    try:
+        hits = _web_hits(query)
+        if not hits:   # the free engines often return nothing for a query that works a few seconds later
+            time.sleep(WEB_RETRY_PAUSE_S)
+            hits = _web_hits(query)
+    except Exception as exc:
+        return Observation("error", f"Web search failed: {str(exc)[:150]}. Try once more or use another source.")
     if not hits:
         return Observation("empty", "The web search returned nothing. Use fewer and simpler keywords.")
     with ThreadPoolExecutor(WEB_PAGES_READ) as pool:
@@ -170,7 +184,8 @@ def search_documents(query: str) -> str:
     GlycoPOST (2021), GlycoPOST with UniCarb-DR (2025), and CarbArrayART (glycan microarray software, 2022).
     It is the reference source for these subjects: definitions, guidelines, repositories, file formats,
     software features and workflows. Use it before the web for them.
-    query: a precise search query in English."""
+    query: one complete question in English about one subject ("Which system does X use to upload files?"). Full
+    questions find the right passage much more often than keywords."""
 
 
 @tool
@@ -201,18 +216,19 @@ def get_tools(enabled: tuple[str, ...]) -> list:
 
 
 RUNNERS = {
-    "search_documents": lambda args, reg: run_documents(args["query"], reg),
-    "query_database": lambda args, reg: run_sql(args["sql"], reg),
-    "search_web": lambda args, reg: run_web(args["query"], reg),
-    "compute_glycan_mass": lambda args, reg: run_mass(reg, **args),
+    "search_documents": lambda args, reg, q: run_documents(args["query"], reg, q),
+    "query_database": lambda args, reg, q: run_sql(args["sql"], reg),
+    "search_web": lambda args, reg, q: run_web(args["query"], reg),
+    "compute_glycan_mass": lambda args, reg, q: run_mass(reg, **args),
 }
 
 
-def run_tool(name: str, args: dict, registry: dict) -> Observation:
-    """Run a tool by name; any unexpected failure becomes an "error" observation."""
+def run_tool(name: str, args: dict, registry: dict, question: str = "") -> Observation:
+    """Run a tool by name; any unexpected failure becomes an "error" observation.
+    question: the user's question of the turn (used by the document search)."""
     if name not in RUNNERS:
         return Observation("error", f"Unknown tool '{name}'.")
     try:
-        return RUNNERS[name](args, registry)
+        return RUNNERS[name](args, registry, question)
     except Exception as exc:
         return Observation("error", f"{name} failed: {type(exc).__name__}: {str(exc)[:200]}")
