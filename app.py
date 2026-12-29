@@ -1,7 +1,9 @@
 """Streamlit interface of the agentic RAG.   Run:  streamlit run app.py"""
 import uuid
+from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from agent.config import LLM_MODEL, MAX_REFLECTIONS, MAX_STEPS
 from agent.graph import ALL_SOURCES, ask
@@ -38,8 +40,24 @@ with st.sidebar:
     st.caption(f"LLM : {LLM_MODEL}  \nLimites : {MAX_STEPS} étapes, {MAX_REFLECTIONS} corrections")
     st.button("Nouvelle conversation", on_click=new_conversation)
 
-st.title("🧬 Glyco Agentic RAG")
-st.caption("Questions en français ou en anglais. L'agent choisit lui-même ses sources : articles, base de données, Web, calcul de masse.")
+st.markdown("""<style>
+.block-container {padding-top: 2.2rem;}
+.hero-title {font-size: 2.6rem; font-weight: 800; line-height: 1.1; margin: 0.6rem 0 0.4rem;
+             background: linear-gradient(90deg, #7fb2ff, #b98cff 55%, #ffd36e); -webkit-background-clip: text; color: transparent;}
+.hero-sub {color: #9aa6c4; font-size: 1.02rem; margin-bottom: 1rem;}
+.chip {display: inline-block; padding: 0.22rem 0.7rem; margin: 0 0.35rem 0.4rem 0; border-radius: 999px; font-size: 0.85rem;
+       background: rgba(127, 178, 255, 0.10); border: 1px solid rgba(127, 178, 255, 0.28); color: #cdd8f5;}
+[data-testid="stChatMessage"] {border-radius: 14px;}
+</style>""", unsafe_allow_html=True)
+
+hero_text, hero_3d = st.columns([3, 2], vertical_alignment="center")
+with hero_text:
+    st.markdown('<div class="hero-title">🧬 Glyco Agentic RAG</div>'
+                "<div class='hero-sub'>Questions en français ou en anglais. L'agent choisit lui-même ses sources.</div>"
+                + "".join(f'<span class="chip">{SOURCE_NAMES[k]}</span>' for k in ALL_SOURCES), unsafe_allow_html=True)
+with hero_3d:
+    # A rotating N-glycan drawn in SNFG symbols (plain canvas, no external library); drag it to turn it.
+    components.html((Path(__file__).parent / "ui" / "glycan3d.html").read_text(encoding="utf-8"), height=250)
 
 
 def render(turn: dict) -> None:
