@@ -48,6 +48,8 @@ flowchart LR
 | `agent/llm.py` | Appels LLM : quota, reprises, comptage des tokens |
 | `agent/mass.py` | Calcul de masse et de m/z |
 | `agent/prompts.py`, `agent/config.py` | Prompts et réglages |
+| `app.py`, `ui/` | Interface Streamlit (avec le N-glycane 3D de la barre latérale) |
+| `ask.py`, `mcp_server.py` | Ligne de commande et serveur MCP |
 | `src/` | RAG classique du projet précédent |
 | `sql/` | Schéma, données, scripts et base |
 | `evaluation/` | Comparaison RAG classique / Agentic RAG |
