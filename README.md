@@ -52,6 +52,12 @@ flowchart LR
 | `sql/` | Schéma, données, scripts et base |
 | `evaluation/` | Comparaison RAG classique / Agentic RAG |
 
+## Résultats
+
+Sur 25 questions communes, notées par un juge indépendant (gpt-oss-120b) : 56 % d'exactitude pour le RAG classique, 94 % pour
+l'agent unique et 98 % pour le multi-agent, sans hallucination confirmée ; l'agent est en revanche 6 à 13 fois plus lent.
+Tableaux complets dans [`evaluation/results.md`](evaluation/results.md). Tests fonctionnels : 16/16 pour les deux architectures.
+
 ## Base de données
 
 Trois tables liées : `proteins` (18), `glycans` (188) et `glycosylations` (2187). Les données sont réelles ; elles viennent de
