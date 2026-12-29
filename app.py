@@ -10,7 +10,9 @@ from agent.graph import ALL_SOURCES, ask
 from agent.llm import DailyQuotaError
 
 SOURCE_NAMES = {"documents": "Documents (4 articles)", "sql": "Base SQL (GlyGen)", "web": "Web", "mass": "Calcul de masse"}
-ICONS = {"ok": "✅", "empty": "🔍", "error": "⚠️", "revise": "🔁", "blocked": "⛔", "limit": "⏱️"}
+# Trace steps that did not go as planned get a short coloured tag; normal steps get none.
+STATUS_TAGS = {"empty": ":orange[aucun résultat]", "error": ":red[erreur]", "revise": ":orange[à corriger]",
+               "blocked": ":red[bloqué]", "limit": ":orange[limite atteinte]"}
 
 st.set_page_config(page_title="Glyco Agentic RAG", page_icon="🧬", layout="wide")
 
@@ -80,7 +82,8 @@ def render(turn: dict) -> None:
                    + (f" (+ {u['wait_s']:.0f} s d'attente du quota gratuit)" if u["wait_s"] > 1 else ""))
         with st.expander(f"Trace : {len(r['trace'])} étape{'s' if len(r['trace']) > 1 else ''}"):
             for i, e in enumerate(r["trace"], start=1):
-                st.markdown(f"**{i}. {ICONS.get(e['status'], '')} {e['node']}** : {e['action']}"
+                tag = f" · {STATUS_TAGS[e['status']]}" if e["status"] in STATUS_TAGS else ""
+                st.markdown(f"**{i}. {e['node']}** : {e['action']}" + tag
                             + (f" ({e['seconds']} s)" if "seconds" in e else ""))
                 if e["detail"]:
                     st.code(e["detail"], language=None, wrap_lines=True)
