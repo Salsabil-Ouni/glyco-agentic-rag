@@ -33,6 +33,8 @@ def new_conversation() -> None:
 
 
 with st.sidebar:
+    # A rotating N-glycan drawn in SNFG symbols (plain canvas, no external library); drag it to turn it.
+    components.html((Path(__file__).parent / "ui" / "glycan3d.html").read_text(encoding="utf-8"), height=210)
     st.header("Options")
     architecture = st.radio("Architecture", ["single", "multi"], on_change=new_conversation,
                             format_func={"single": "Agent unique", "multi": "Multi-agent (orchestrateur)"}.get)
@@ -48,16 +50,12 @@ st.markdown("""<style>
 .chip {display: inline-block; padding: 0.22rem 0.7rem; margin: 0 0.35rem 0.4rem 0; border-radius: 999px; font-size: 0.85rem;
        background: rgba(127, 178, 255, 0.10); border: 1px solid rgba(127, 178, 255, 0.28); color: #cdd8f5;}
 [data-testid="stChatMessage"] {border-radius: 14px;}
+[data-testid="stSidebarUserContent"] {padding-top: 0.5rem;}
 </style>""", unsafe_allow_html=True)
 
-hero_text, hero_3d = st.columns([3, 2], vertical_alignment="center")
-with hero_text:
-    st.markdown('<div class="hero-title">🧬 Glyco Agentic RAG</div>'
-                "<div class='hero-sub'>Questions en français ou en anglais. L'agent choisit lui-même ses sources.</div>"
-                + "".join(f'<span class="chip">{SOURCE_NAMES[k]}</span>' for k in ALL_SOURCES), unsafe_allow_html=True)
-with hero_3d:
-    # A rotating N-glycan drawn in SNFG symbols (plain canvas, no external library); drag it to turn it.
-    components.html((Path(__file__).parent / "ui" / "glycan3d.html").read_text(encoding="utf-8"), height=250)
+st.markdown('<div class="hero-title">🧬 Glyco Agentic RAG</div>'
+            "<div class='hero-sub'>Questions en français ou en anglais. L'agent choisit lui-même ses sources.</div>"
+            + "".join(f'<span class="chip">{SOURCE_NAMES[k]}</span>' for k in ALL_SOURCES), unsafe_allow_html=True)
 
 
 def render(turn: dict) -> None:
